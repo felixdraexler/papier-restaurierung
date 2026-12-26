@@ -64,12 +64,38 @@
     if (document.readyState === 'complete') follow(); else addEventListener('load', follow);
   }
 
-  // Wix's CSS halves the phone chat in landscape. With the keyboard open the frame itself is wider than tall, so
-  // decide by the phone's page instead of the frame.
+  // Wix's CSS halves the phone chat in landscape. Neither the frame nor the page tells that reliably while the
+  // keyboard is open (both get wider than tall), so ask the device.
   if (variant === 'mobile') {
-    const fitZoom = () => { widget.style.zoom = parent.innerWidth > parent.innerHeight ? 0.5 : 1; };
+    const fitZoom = () => {
+      const type = parent.screen.orientation?.type;
+      const landscape = type ? type.startsWith('landscape') : Math.abs(parent.orientation) === 90;
+      widget.style.zoom = landscape ? 0.5 : 1;
+    };
     fitZoom();
     addEventListener('resize', fitZoom);
+  }
+
+  // A tap (not a scroll) on a phone, handled before the browser reacts to it: moves focus without the keyboard
+  // closing and reopening in between.
+  function onTap(el, handler) {
+    let start = null;
+    el.addEventListener('touchstart', (e) => { start = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      const t = e.changedTouches[0];
+      if (start && Math.hypot(t.clientX - start.clientX, t.clientY - start.clientY) < 10) handler(e);
+      start = null;
+    });
+  }
+  if (variant === 'mobile') {
+    onTap(document, (e) => {
+      const field = e.target.closest('textarea, input:not([type=file])');
+      if (!field || field === document.activeElement) return; // in use already: the tap places the cursor
+      e.preventDefault();
+      parent.chatKeyboard?.(); // makes room for the keyboard first
+      field.focus({ preventScroll: true });
+      showCurrent();
+    });
   }
 
   // ---------- delivery ----------
@@ -88,6 +114,7 @@
   const messages = [];
   const files = [];
   let contactAsked = false;
+  let contactRow = null; // the contact form's row while it waits for an answer
   let sent = false;
 
   function bubble(content, mine) {
@@ -104,11 +131,12 @@
   }
 
   // The keyboard makes the frame smaller: keep the field in use, or else the latest message, in view.
-  addEventListener('resize', () => {
+  function showCurrent() {
     const el = document.activeElement;
     if (el && list.contains(el)) el.scrollIntoView({ block: 'nearest' });
     else list.scrollTop = list.scrollHeight;
-  });
+  }
+  addEventListener('resize', showCurrent);
 
   function askContact() {
     contactAsked = true;
@@ -126,6 +154,7 @@
     btn.style.cssText = `width:100%;padding:9px;border:0;border-radius:6px;background:${ACCENT};color:#fff;font:inherit;font-size:15px;cursor:pointer;`;
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (input.value.trim()) submitMessage(); // typed but not sent off yet: belongs to this message
       document.activeElement?.blur(); // puts the phone keyboard away
       btn.disabled = true;
       btn.textContent = 'Wird gesendet …';
@@ -133,7 +162,8 @@
       try {
         await deliver({ name: data.name, email: data.email, honey: data._honey, message: messages.join('\n\n') });
         sent = true;
-        form.closest('div[style*="flex"]').remove();
+        contactRow.remove();
+        contactRow = null;
         bubble(`Vielen Dank, ${data.name}! Ihre Nachricht ist angekommen – wir antworten so schnell wie möglich per E-Mail.`, false);
       } catch (err) {
         btn.disabled = false;
@@ -141,8 +171,10 @@
         bubble('Die Nachricht konnte leider nicht gesendet werden. Bitte versuchen Sie es erneut oder schreiben Sie an office@papier-restaurierung.at.', false);
       }
     });
-    bubble(form, false);
-    form.querySelector('input').focus();
+    contactRow = bubble(form, false).parentElement;
+    // Desktop: on to the name, unless a message is still being typed. Phone: keyboard away, so all of it shows.
+    if (variant === 'mobile') document.activeElement?.blur();
+    else (input.value.trim() ? input : form.querySelector('input')).focus();
   }
 
   function submitMessage() {
@@ -155,6 +187,11 @@
     startNewIfSent();
     messages.push(text);
     if (!contactAsked) askContact();
+    else if (contactRow) { // keep the form below the latest message
+      list.append(contactRow);
+      list.scrollTop = list.scrollHeight;
+      input.focus({ preventScroll: true });
+    }
   }
   function startNewIfSent() { // a further message after delivery starts a new e-mail
     if (!sent) return;
@@ -172,14 +209,16 @@
     input.style.height = Math.min(input.scrollHeight, 96) + 'px';
     updateSendButton();
   });
-  // While the input holds text, Wix replaces the paperclip with a send arrow.
+  // While the input holds text there is a send arrow. Wix puts it in place of the paperclip; here both stay usable.
   const attachBtn = $('[data-hook="attachment-button"]');
   const sendBtn = $('#send-button').content.firstElementChild.cloneNode(true);
-  sendBtn.addEventListener('click', () => { submitMessage(); input.focus(); });
+  sendBtn.style.marginLeft = '12px';
+  sendBtn.addEventListener('click', submitMessage);
+  onTap(sendBtn, (e) => { e.preventDefault(); submitMessage(); });
   function updateSendButton() {
     const typing = input.value.trim() !== '';
-    if (typing && attachBtn.isConnected) attachBtn.replaceWith(sendBtn);
-    if (!typing && sendBtn.isConnected) sendBtn.replaceWith(attachBtn);
+    if (typing && !sendBtn.isConnected) attachBtn.after(sendBtn);
+    if (!typing) sendBtn.remove();
   }
 
   // ---------- emoji picker (Wix's, desktop only) ----------

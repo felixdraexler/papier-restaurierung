@@ -1,25 +1,26 @@
-// Phone chat: full-screen mode mid-page, simulated iOS keyboard (visualViewport), contact form, closing.
-// Nothing is sent. node test-mobilechat.js <base> <outdir>
+// Phone chat with a simulated iOS keyboard (visible area AND innerHeight shrink, as on the iPhone). Nothing is sent.
+// node test-mobilechat.js <base> <outdir>
 const {chromium,devices}=require('playwright');const [base,out]=process.argv.slice(2);let bad=0;
-const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,x)};
+const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,c?'':x)};
 (async()=>{const b=await chromium.launch({executablePath:process.env.PW_CHROME||undefined});const ctx=await b.newContext(devices['iPhone 13']);
-  await ctx.addInitScript(()=>{if(window.top!==window)return;const v=new EventTarget();v.offsetTop=0;v.kb=0;Object.defineProperty(v,'height',{get:()=>innerHeight-v.kb});Object.defineProperty(v,'width',{get:()=>innerWidth});Object.defineProperty(window,'visualViewport',{value:v,configurable:true});window.kb=(h,o)=>{v.kb=h;v.offsetTop=o;v.dispatchEvent(new Event('resize'))}});
-  const p=await ctx.newPage();p.on('pageerror',e=>ok('page error',false,e.message));await p.goto(base,{waitUntil:'load'});await p.waitForTimeout(1500);
-  for(let y=0;y<=2400;y+=200){await p.evaluate(y=>scrollTo(0,y),y);await p.waitForTimeout(40);}
-  await p.locator('#dynamicAction-QUICK_ACTION_BAR-0').click();await p.waitForTimeout(700);await p.screenshot({path:out+'/open.png'});
-  const f=p.frames().find(x=>/chat\/mobile/.test(x.url()));
-  const rect=()=>p.evaluate(()=>{const r=document.getElementById('comp-kh08gc5c').getBoundingClientRect();return [r.top,r.height].map(Math.round)+''});
-  await p.evaluate(()=>scrollBy(0,500));await p.waitForTimeout(100);ok('page cannot scroll',await p.evaluate(()=>scrollY)===0);
-  ok('arrow not above chat',await p.evaluate(()=>document.elementFromPoint(280,350).tagName)==='IFRAME');
-  await f.locator('[data-hook="input"]').fill('Test');await p.evaluate(()=>kb(270,40));await p.waitForTimeout(300);
-  ok('fits above keyboard',await rect()==='40,'+(await p.evaluate(()=>innerHeight)-270),await rect());
-  const vis=s=>f.evaluate(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1},s);
-  ok('text keeps its size',await f.evaluate(()=>getComputedStyle(document.querySelector('[data-hook="chat-widget"]')).zoom)==='1');
-  ok('header visible',await vis('[data-hook="close-button"]'));ok('input visible',await vis('[data-hook="input"]'));await p.screenshot({path:out+'/keyboard.png'});
-  await f.locator('[data-hook="send-button"]').click();await p.waitForTimeout(400);
-  for(const n of ['name','email']){await f.locator(`input[name=${n}]`).click();await p.waitForTimeout(150);ok(n+' field visible',await vis(`input[name=${n}]`));}
-  await p.screenshot({path:out+'/form-keyboard.png'});await p.evaluate(()=>kb(0,0));await p.waitForTimeout(300);await p.screenshot({path:out+'/form.png'});
-  await f.locator('[data-hook="close-button"]').click();await p.waitForTimeout(400);
-  ok('back at old position',await p.evaluate(()=>scrollY)===2400,await p.evaluate(()=>scrollY));ok('chat button back',await p.locator('#dynamicAction-QUICK_ACTION_BAR-0').isVisible());
-  await p.locator('#dynamicAction-QUICK_ACTION_BAR-0').click();await p.waitForTimeout(400);ok('reopens',(await rect()).startsWith('0,'));
+  await ctx.addInitScript(()=>{if(window.top!==window)return;const H=()=>document.documentElement.clientHeight,v=new EventTarget();v.offsetTop=0;v.kb=0;Object.defineProperty(v,'height',{get:()=>H()-v.kb});Object.defineProperty(v,'width',{get:()=>document.documentElement.clientWidth});Object.defineProperty(window,'innerHeight',{get:()=>H()-v.kb,configurable:true});Object.defineProperty(window,'visualViewport',{value:v,configurable:true});window.kb=h=>{v.kb=h;v.dispatchEvent(new Event('resize'));dispatchEvent(new Event('resize'))}});
+  const p=await ctx.newPage();p.on('pageerror',e=>ok('page error',false,e.message));const posts=[];await p.route('https://chat.papier-restaurierung.workers.dev/**',r=>{posts.push((r.request().postDataBuffer()||'').toString());r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},body:'{}'})});
+  await p.goto(base,{waitUntil:'load'});await p.waitForTimeout(1500);for(let y=0;y<=2400;y+=200){await p.evaluate(y=>scrollTo(0,y),y);await p.waitForTimeout(30);}
+  await p.locator('#dynamicAction-QUICK_ACTION_BAR-0').tap();await p.waitForTimeout(600);const f=p.frames().find(x=>/chat\/mobile/.test(x.url()));
+  const H=await p.evaluate(()=>document.documentElement.clientHeight);const rect=()=>p.evaluate(()=>{const r=document.getElementById('comp-kh08gc5c').getBoundingClientRect();return [Math.round(r.top),Math.round(r.height)]});
+  const zoom=()=>f.evaluate(()=>getComputedStyle(document.querySelector('[data-hook="chat-widget"]')).zoom);
+  const vis=s=>f.evaluate(s=>{const e=document.querySelector(s);if(!e)return false;const r=e.getBoundingClientRect(),l=document.getElementById('chat-messages-list'),q=l.contains(e)?l.getBoundingClientRect():{top:0,bottom:innerHeight};return r.top>=q.top-1&&r.bottom<=q.bottom+1},s);
+  const focus=()=>f.evaluate(()=>document.activeElement.name||document.activeElement.dataset.hook||document.activeElement.tagName);
+  const I='[data-hook="input"]',S='[data-hook="send-button"]',A='[data-hook="attachment-button"]';
+  await p.evaluate(()=>scrollBy(0,500));ok('page cannot scroll',await p.evaluate(()=>scrollY)===0);ok('fills the screen',(await rect())+''==='0,'+H,await rect());
+  await f.locator(I).tap();let r=await rect();ok('makes room before the keyboard comes',r[0]===0&&r[1]<H*.6,r);ok('field focused by tap',await focus()==='input',await focus());
+  await p.evaluate(()=>kb(270));await p.waitForTimeout(150);r=await rect();ok('fits above keyboard',r+''==='0,'+(H-270),r);ok('text keeps its size',await zoom()==='1',await zoom());ok('header visible',await vis('[data-hook="close-button"]'));
+  await p.keyboard.type('Test');ok('paperclip and arrow both there',await vis(A)&&await vis(S));await p.screenshot({path:out+'/open.png'});
+  await f.locator(S).tap();ok('first message: keyboard away, not to another field',await focus()==='BODY',await focus());await p.evaluate(()=>kb(0));await p.waitForTimeout(150);ok('back to full size',(await rect())+''==='0,'+H,await rect());ok('whole form visible',await vis('form')&&await vis(I));ok('text keeps its size',await zoom()==='1');await p.screenshot({path:out+'/form.png'});
+  await f.locator(I).tap();r=await rect();ok('second time exactly the remembered height',Math.abs(r[1]-(H-270))<=1,r);await p.evaluate(()=>kb(270));await p.keyboard.type('Noch etwas');await f.locator(S).tap();ok('second message: keyboard stays',await focus()==='input',await focus());await p.waitForTimeout(100);ok('text keeps its size after sending',await zoom()==='1');ok('form stays below the latest message',await f.evaluate(()=>!!document.getElementById('chat-messages-list').lastElementChild.querySelector('form')));await p.screenshot({path:out+'/keyboard.png'});
+  await p.keyboard.type('ungesendet');for(const n of ['name','email']){await f.locator(`input[name=${n}]`).tap();await p.waitForTimeout(100);ok(n+' field visible and focused',await vis(`input[name=${n}]`)&&await focus()===n,await focus());await p.keyboard.type(n==='name'?'T':'t@example.com');}await p.screenshot({path:out+'/form-keyboard.png'});
+  await f.locator('form button').tap();await p.evaluate(()=>kb(0));await f.getByText('Vielen Dank').waitFor({timeout:5000});ok('everything typed is sent',/Test[\s\S]*Noch etwas[\s\S]*ungesendet/.test(posts[0]||''),posts[0]);
+  await p.waitForTimeout(1200);await f.locator(I).tap();await p.waitForTimeout(1200);ok('no keyboard came: full size again',(await rect())[1]===H,await rect());
+  await f.locator('[data-hook="close-button"]').tap();await p.waitForTimeout(300);ok('back at old position',await p.evaluate(()=>scrollY)===2400,await p.evaluate(()=>scrollY));
+  await p.locator('#dynamicAction-QUICK_ACTION_BAR-0').tap();await p.waitForTimeout(300);ok('reopens',(await rect())+''==='0,'+H,await rect());
   console.log(bad?bad+' FAILED':'all passed');await b.close();process.exit(bad?1:0);})();

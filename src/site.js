@@ -270,20 +270,46 @@
     if (quickBar) quickBar.style.visibility = open ? 'hidden' : 'visible';
     chatHolder.setAttribute('style', open ? MOBILE_CHAT_OPEN : 'display: none;');
     if (open) {
+      width = 0;
       fitChat();
       chatFrame.contentWindow.postMessage({ type: 'chat-open' }, '*');
     } else scrollTo(0, scrollBefore);
   }
-  // iOS lays the keyboard over the page and pans it, which would push the chat's header off screen. Keep the chat
-  // exactly on the visible area instead (ignored while the visitor has pinch-zoomed).
+  // iOS lays the keyboard over the page, then pans the page to the field in use, which would push the chat's header
+  // off screen. So the chat always covers exactly the visible area, and it makes room *before* the keyboard comes
+  // (chatKeyboard, called by chat.js on tapping a field): the field is then never covered and nothing is panned.
   const vv = window.visualViewport;
+  const KEYBOARD = 'chat-keyboard'; // remembered share of the height that stays visible above the keyboard
+  let full = 0; // visible height without keyboard
+  let width = 0;
+  let expecting = 0; // timer while the keyboard is on its way
+  const share = () => { try { return +localStorage.getItem(KEYBOARD) || 0.5; } catch { return 0.5; } };
   function fitChat() {
-    if (!chatOpen || !vv || Math.abs(vv.width - innerWidth) > 1) return;
-    const covered = vv.offsetTop > 1 || innerHeight - vv.height > 1;
-    chatHolder.style.top = covered ? vv.offsetTop + 'px' : 'calc(-1 * var(--wix-ads-height))';
-    chatHolder.style.bottom = covered ? 'auto' : '0px';
-    chatHolder.style.height = covered ? vv.height + 'px' : 'auto';
+    if (!chatOpen || !vv) return;
+    if (vv.width !== width) { // just opened, or rotated
+      if (width && Math.abs(vv.width - document.documentElement.clientWidth) > 1) return; // pinch-zoomed
+      width = vv.width;
+      full = 0;
+    }
+    let height = vv.height;
+    if (height < full * 0.85) {
+      clearTimeout(expecting);
+      expecting = 0;
+      try { localStorage.setItem(KEYBOARD, (height / full).toFixed(3)); } catch { /* private mode */ }
+    } else {
+      full = Math.max(full, height);
+      if (expecting) height = Math.round(full * share());
+    }
+    chatHolder.style.top = vv.offsetTop + 'px';
+    chatHolder.style.bottom = 'auto';
+    chatHolder.style.height = height + 'px';
   }
+  window.chatKeyboard = () => {
+    if (!vv || vv.height < full * 0.85) return; // already there
+    clearTimeout(expecting);
+    expecting = setTimeout(() => { expecting = 0; fitChat(); }, 1000); // none came (hardware keyboard)
+    fitChat();
+  };
   vv?.addEventListener('resize', fitChat);
   vv?.addEventListener('scroll', fitChat);
   $('#dynamicAction-QUICK_ACTION_BAR-0')?.addEventListener('click', () => setMobileChat(true));
