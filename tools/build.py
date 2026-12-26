@@ -215,11 +215,18 @@ def build_page(variant, page):
     for iframe in soup.find_all('iframe'):
         if iframe.get('title') != 'Wix Chat':
             raise ValueError(f'unexpected iframe {iframe}')
-        iframe['src'] = up + 'chat/' + ('mobile' if variant == 'mobile' else 'desktop') + '.html'
+        del iframe['src']  # site.js loads it once the page is complete
+        iframe['data-src'] = up + 'chat/' + ('mobile' if variant == 'mobile' else 'desktop') + '.html'
         del iframe['allow']
     for el in soup.find_all(attrs={'data-motion-enter': True}):
         del el['data-motion-enter']  # site.js replays the entrance animations
     clean(soup, up + 'assets/')
+
+    # Request the main photo right away instead of after the (large) HTML has been parsed.
+    hero = max(soup.find_all('img', fetchpriority='high'), key=lambda i: int(i['width']), default=None)
+    if hero:
+        soup.head.insert(0, soup.new_tag('link', rel='preload', attrs={
+            'as': 'image', 'imagesrcset': hero['srcset'], 'fetchpriority': 'high'}))
 
     router = soup.new_tag('script')
     router.string = ROUTER % {'cur': sub, 'page': page, 'up': up}

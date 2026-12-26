@@ -238,6 +238,11 @@
   // ---------- chat ----------
   const chatHolder = $('#comp-kh08gc5c');
   const chatFrame = chatHolder && $('iframe', chatHolder);
+  // The chat loads after the page, so it does not compete with the images on a first visit.
+  if (chatFrame) {
+    const loadChat = () => { chatFrame.src = chatFrame.dataset.src; };
+    if (document.readyState === 'complete') loadChat(); else addEventListener('load', loadChat);
+  }
   const MOBILE_CHAT_OPEN = 'display: block; position: absolute; margin: 0px; top: calc(-1 * var(--wix-ads-height)); bottom: 0px; left: 0px; right: 0px; z-index: 2000; height: auto; width: auto; place-self: unset;';
   addEventListener('message', (e) => {
     if (!chatFrame || e.source !== chatFrame.contentWindow) return;
