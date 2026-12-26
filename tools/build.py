@@ -258,6 +258,9 @@ def build_chat(variant):
     if variant == 'desktop':
         closed = BeautifulSoup((STATES / 'chat-desktop-closed.html').read_text(), 'html.parser')
         widget.append(closed.find(attrs={'data-hook': 'minimized-chat-wrapper'}))
+        # Start closed in the HTML itself; otherwise the small frame shows a clipped open panel until chat.js runs.
+        widget['class'] = [c for c in widget['class'] if c != '+6uur']
+        soup.find(attrs={'data-hook': 'input-wrapper'})['style'] = 'height: 100%; display: none;'
         for c in closed.find_all('style'):  # closed-state styles not present in the open state
             if c.get_text() not in {s.get_text() for s in soup.find_all('style')}:
                 soup.head.append(c)

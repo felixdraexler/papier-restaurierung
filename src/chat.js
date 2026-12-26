@@ -56,7 +56,9 @@
   addEventListener('message', (e) => { if (e.data?.type === 'chat-open') focusRing($('[data-hook="close-button"]')); });
   if (variant !== 'mobile') {
     setOpen(false);
-    document.fonts.ready.then(() => { if (!widget.classList.contains('+6uur')) post(closedSize()); });
+    // The button changes width when its font arrives; keep the frame in step with it.
+    new ResizeObserver(() => { if (!widget.classList.contains('+6uur')) post(closedSize()); })
+      .observe($('[data-hook="minimized-chat"]'));
   }
 
   // ---------- delivery ----------
