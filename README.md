@@ -9,11 +9,13 @@ Static copy of the former Wix site www.papier-restaurierung.at, hosted on GitHub
   `docs/m/` (phones). A small script at the top of each page switches to the right one.
 - `src/site.js` – the site's behaviour (menu scrolling and highlighting, "Mehr erfahren", mobile menu, back-to-top
   button, entrance animations, chat frame sizing). Timings were measured on the live Wix site.
-- `src/chat.js` – the chat widget (Wix's markup incl. emoji picker; send button, attachments). Text messages are
-  e-mailed via Web3Forms. Messages with files go through FormSubmit (Web3Forms' free plan sends no files): a classic
-  form post into a hidden frame, which FormSubmit redirects to `chat-sent.html` to confirm delivery. If FormSubmit
-  fails, the text still goes out via Web3Forms and the visitor is asked to e-mail the files. The key and the form
-  alias in this file are public by design; each mails one fixed address. FormSubmit needs one activation per domain.
+- `src/chat.js` – the chat widget (Wix's markup incl. emoji picker; send button, attachments). Posts name, e-mail,
+  message and files (images, PDF, Office; up to 10 files, 10 MB) to the Worker.
+- `worker/` – the Cloudflare Worker `chat` (https://chat.papier-restaurierung.workers.dev) that e-mails the message via
+  Resend from `chat.papier-restaurierung.at`; "Reply" goes to the visitor. Only accepts the live site as origin, at
+  most 5 messages per minute and visitor. Its secrets `RESEND_KEY` and `TO_ADDRESS` (the recipient) live in Cloudflare.
+  Deploy: `cd worker && npx wrangler deploy`; change the recipient: `npx wrangler secret put TO_ADDRESS`
+  (both need `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`).
 - `tools/` – capture, build and verification scripts.
 
 ## Rebuilding (only needed while the Wix original still exists)

@@ -9,7 +9,7 @@ const {chromium}=require('playwright');const fs=require('fs');const [base,shot]=
   await f.locator('[data-hook="file-upload-input"]').setInputFiles('/tmp/claude-1000/anhangD.txt');await p.waitForTimeout(500);
   await f.locator('[data-hook="input"]').fill('Test D: Chat mit Anhang (bitte ignorieren).');
   await f.locator('[data-hook="input"]').press('Enter');await p.waitForTimeout(500);
-  await f.locator('input[name=name]').fill('Test D');await f.locator('input[name=email]').fill('entfernt@example.com');
+  await f.locator('input[name=name]').fill('Test D');await f.locator('input[name=email]').fill('kunde@example.com');
   await f.locator('form button').click();await p.waitForTimeout(15000);
   console.log(await f.locator('#chat-messages-list').innerText());
   await p.screenshot({path:shot});await b.close();})();

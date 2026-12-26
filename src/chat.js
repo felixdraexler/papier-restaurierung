@@ -1,13 +1,11 @@
-// Chat frame: Wix's chat widget look, but messages are delivered by e-mail: text through Web3Forms, messages
-// with files through FormSubmit (Web3Forms sends files only on its paid plan), with Web3Forms as its fallback.
-// Visitors type a message, then leave name and e-mail address so the reply can go out by mail.
+// Chat frame: Wix's chat widget look, but messages and files are delivered by e-mail through our own Cloudflare
+// Worker (worker/index.js). Visitors type a message, then leave name and e-mail address for the reply.
 (() => {
-  // Web3Forms access key: public by design, it can only mail the address it was created for (test: Felix).
-  const WEB3FORMS_KEY = 'entfernt';
-  // FormSubmit form address (the random alias FormSubmit issues after activation hides the e-mail address).
-  const ENDPOINT = 'https://formsubmit.co/entfernt'; // test: entfernt@example.com
-  const fileField = (i) => (i === 0 ? 'attachment' : 'attachment' + (i + 1));
-  const MAX_FILES_BYTES = 10 * 1024 * 1024; // FormSubmit's limit for all attachments of one e-mail
+  const ENDPOINT = 'https://chat.papier-restaurierung.workers.dev/';
+  // Limits as in the Worker.
+  const MAX_FILES_BYTES = 10 * 1024 * 1024;
+  const MAX_FILES = 10;
+  const FILE_TYPES = /\.(jpe?g|png|gif|webp|avif|heic|heif|tiff?|bmp|pdf|docx?|pptx?|xlsx?)$/i;
   const ACCENT = 'rgb(235, 186, 77)';
   const FONT = 'lato-light, HelveticaNeueW01-45Ligh';
   const variant = document.documentElement.dataset.variant;
@@ -75,58 +73,15 @@
   }
 
   // ---------- delivery ----------
-  async function deliverText({ name, email, honey, message }) {
-    const res = await fetch('https://api.web3forms.com/submit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({
-        access_key: WEB3FORMS_KEY,
-        subject: 'Chat-Nachricht über papier-restaurierung.at',
-        from_name: 'papier-restaurierung.at',
-        name, email, replyto: email, message, botcheck: honey ? true : '',
-      }),
-    });
-    const out = await res.json();
-    if (!out.success) throw new Error(out.message || res.status);
-  }
-
-  // FormSubmit only forwards attachments from a classic multipart form post (not from fetch), so the e-mail is
-  // posted as a real form into a hidden frame. FormSubmit then redirects that frame to ../chat-sent.html on this
-  // site; reaching it (same origin) confirms delivery. Anything else (error or captcha page) counts as failure.
-  function deliverWithFiles(fields) {
-    return new Promise((resolve, reject) => {
-      const name = 'deliver-' + Date.now();
-      const frame = Object.assign(document.createElement('iframe'), { name, hidden: true });
-      const form = Object.assign(document.createElement('form'), {
-        action: ENDPOINT, method: 'POST', enctype: 'multipart/form-data', target: name, hidden: true,
-      });
-      const add = (n, v) => form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: n, value: v }));
-      Object.entries(fields).forEach(([n, v]) => add(n, v));
-      add('_next', new URL('../chat-sent.html', location.href).href);
-      files.forEach((f, i) => {
-        const input = Object.assign(document.createElement('input'), { type: 'file', name: fileField(i) });
-        const dt = new DataTransfer();
-        dt.items.add(f);
-        input.files = dt.files;
-        form.append(input);
-      });
-      const timer = setTimeout(() => done(false), 20000);
-      function done(ok) {
-        clearTimeout(timer);
-        frame.remove();
-        form.remove();
-        ok ? resolve() : reject(new Error('delivery failed'));
-      }
-      frame.addEventListener('load', () => {
-        let here = '';
-        try { here = frame.contentWindow.location.pathname; } catch (e) { /* cross-origin: FormSubmit page */ }
-        if (here.endsWith('/chat-sent.html')) done(true);
-        else if (here !== 'blank') setTimeout(() => done(false), 0);
-      });
-      document.body.append(frame, form);
-      form.submit();
-    });
+  async function deliver({ name, email, honey, message }) {
+    const body = new FormData();
+    body.append('name', name);
+    body.append('email', email);
+    body.append('_honey', honey || '');
+    body.append('message', message);
+    files.forEach((f) => body.append('file', f, f.name));
+    const res = await fetch(ENDPOINT, { method: 'POST', body, signal: AbortSignal.timeout(files.length ? 120000 : 30000) });
+    if (!res.ok) throw new Error(res.status);
   }
 
   // ---------- conversation ----------
@@ -176,33 +131,10 @@
       btn.textContent = 'Wird gesendet …';
       const data = Object.fromEntries(new FormData(form));
       try {
-        const text = messages.join('\n\n');
-        const names = files.map((f) => f.name).join(', ');
-        const contact = { name: data.name, email: data.email, honey: data._honey };
-        let filesSent = true;
-        if (files.length) {
-          try {
-            await deliverWithFiles({
-              _subject: 'Chat-Nachricht über papier-restaurierung.at',
-              _template: 'table',
-              _captcha: 'false',
-              _replyto: data.email,
-              _honey: data._honey || '',
-              Name: data.name,
-              'E-Mail': data.email,
-              Nachricht: text || '(nur Anhang)',
-            });
-          } catch (err) {
-            filesSent = false;
-            await deliverText({ ...contact, message: `${text}\n\n[Anhang konnte nicht übertragen werden: ${names}]`.trim() });
-          }
-        } else {
-          await deliverText({ ...contact, message: text });
-        }
+        await deliver({ name: data.name, email: data.email, honey: data._honey, message: messages.join('\n\n') });
         sent = true;
         form.closest('div[style*="flex"]').remove();
         bubble(`Vielen Dank, ${data.name}! Ihre Nachricht ist angekommen – wir antworten so schnell wie möglich per E-Mail.`, false);
-        if (!filesSent) bubble(`Der Anhang (${names}) konnte leider nicht übertragen werden. Bitte senden Sie ihn per E-Mail an office@papier-restaurierung.at.`, false);
       } catch (err) {
         btn.disabled = false;
         btn.textContent = 'Senden';
@@ -296,6 +228,14 @@
   const fileInput = $('[data-hook="file-upload-input"]');
   fileInput?.addEventListener('change', () => {
     for (const f of fileInput.files) {
+      if (!FILE_TYPES.test(f.name) && !/^image\/(?!svg)/.test(f.type)) {
+        bubble(`„${f.name}“ kann hier nicht gesendet werden. Möglich sind Bilder, PDF und Office-Dateien.`, false);
+        continue;
+      }
+      if (files.length >= MAX_FILES && !sent) {
+        bubble(`Mehr als ${MAX_FILES} Dateien sind leider nicht möglich. Weitere bitte per E-Mail an office@papier-restaurierung.at.`, false);
+        continue;
+      }
       if (files.reduce((n, x) => n + x.size, 0) + f.size > MAX_FILES_BYTES) {
         bubble(`„${f.name}“ ist zu groß (zusammen höchstens 10 MB). Größere Dateien bitte per E-Mail an office@papier-restaurierung.at.`, false);
         continue;
