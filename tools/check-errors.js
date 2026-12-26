@@ -1,6 +1,6 @@
 // Loads every copy page in each device profile and prints console errors / failed requests.
 const {chromium,devices}=require('playwright');const base=process.argv[2];
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   for(const [prof,o] of [['desktop',{viewport:{width:1280,height:900}}],['tablet',devices['Galaxy Tab S4']],['mobile',devices['iPhone 13']]]){
     const ctx=await b.newContext(o);
     for(const path of ['','impressum','agb','datenschutz']){const p=await ctx.newPage();const errs=[];

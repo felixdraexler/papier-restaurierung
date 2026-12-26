@@ -16,7 +16,7 @@ const profiles={desktop:{viewport:{width:1280,height:900}},desktop2x:{viewport:{
   tablet:devices['Galaxy Tab S4'],mobile:devices['iPhone 13']};
 const only=(process.env.PROFILES||'').split(',').filter(Boolean);
 (async()=>{
-  const b=await chromium.launch();
+  const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   for(const [prof,opts] of Object.entries(profiles)){
     if(only.length&&!only.includes(prof))continue;
     const ctx=await b.newContext(opts);

@@ -1,6 +1,6 @@
 // Which visible texts use which font family on the live site.
 const {chromium,devices}=require('playwright');
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   for(const [prof,o] of [['desktop',{viewport:{width:1280,height:900}}],['mobile',devices['iPhone 13']]]){
     for(const path of ['','impressum','agb','datenschutz']){
     const p=await (await b.newContext(o)).newPage();

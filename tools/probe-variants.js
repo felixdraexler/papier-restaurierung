@@ -7,7 +7,7 @@ const cfgs={
   'iPadPro11':devices['iPad Pro 11'],'GalaxyTabS4':devices['Galaxy Tab S4'],'iPadMacUA':{...devices['iPad Pro 11'],userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15'},
   'iPhone13':devices['iPhone 13'],'iPhoneSE':devices['iPhone SE'],'GalaxyS9':devices['Galaxy S9+'],
 };
-(async()=>{const b=await chromium.launch();const res={};
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});const res={};
   for(const [k,o] of Object.entries(cfgs)){const ctx=await b.newContext(o);const p=await ctx.newPage();const urls=new Set();
     p.on('response',r=>{if(/static\.wixstatic\.com\/media/.test(r.url()))urls.add(r.url())});
     await p.goto('https://www.papier-restaurierung.at/',{waitUntil:'load'});await p.waitForTimeout(2500);

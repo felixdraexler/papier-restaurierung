@@ -25,7 +25,7 @@ const scenarios={
   'm-expand':['mobile',async p=>{const l=p.locator('text=Mehr erfahren').first();await l.scrollIntoViewIfNeeded();await p.waitForTimeout(2500);await l.click();await p.waitForTimeout(1500);}],
 };
 const profiles={desktop:{viewport:{width:1280,height:900}},tablet:devices['Galaxy Tab S4'],mobile:devices['iPhone 13']};
-(async()=>{const b=await chromium.launch();const only=process.argv[4]?process.argv[4].split(','):null;
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});const only=process.argv[4]?process.argv[4].split(','):null;
   for(const [name,[prof,fn,path]] of Object.entries(scenarios)){if(only&&!only.includes(name))continue;
     for(const [tag,base] of [['ref',live],['copy',copy]]){
       const ctx=await b.newContext(profiles[prof]);const p=await ctx.newPage();

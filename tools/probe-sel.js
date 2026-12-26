@@ -1,7 +1,7 @@
 // Fine-grained probe of the menu's selected item on the live site (desktop + mobile).
 const {chromium,devices}=require('playwright');
 const sel=p=>p.evaluate(()=>[...document.querySelectorAll('[data-state*="selected"],[aria-current="page"]')].map(e=>e.id||e.textContent.trim().slice(0,12)).join(','));
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   for(const [prof,o] of [['desktop',{viewport:{width:1280,height:900}}],['mobile',devices['iPhone 13']]]){
   const p=await (await b.newContext(o)).newPage();
   await p.goto('https://www.papier-restaurierung.at/',{waitUntil:'load'});await p.waitForTimeout(3000);

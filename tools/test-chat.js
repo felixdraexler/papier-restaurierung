@@ -1,7 +1,7 @@
 // End-to-end chat test: open chat, attach a file, send a message, leave contact details, expect confirmation.
 // node test-chat.js <siteBase> <screenshot>
 const {chromium}=require('playwright');const fs=require('fs');const [base,shot]=process.argv.slice(2);
-(async()=>{const b=await chromium.launch();const p=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});const p=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
   await p.goto(base,{waitUntil:'load'});await p.waitForTimeout(1500);
   const f=p.frames().find(x=>/chat\/desktop/.test(x.url()));
   await f.locator('[data-hook="minimized-chat"]').click();await p.waitForTimeout(500);

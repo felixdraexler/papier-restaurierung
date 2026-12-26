@@ -1,7 +1,7 @@
 // Chat holder styles per state, back-to-top threshold (mobile).
 const {chromium,devices}=require('playwright');
 const holder=p=>p.evaluate(()=>{const i=document.querySelector('iframe[title="Wix Chat"]');return {iframe:i.getAttribute('style')||'',cls:i.className,holder:i.parentElement.getAttribute('style'),hid:i.parentElement.id,hcls:i.parentElement.className,gp:i.parentElement.parentElement.id+' '+i.parentElement.parentElement.getAttribute('style')}});
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   const d=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
   await d.goto('https://www.papier-restaurierung.at/',{waitUntil:'load'});await d.waitForTimeout(8000);
   console.log('desktop closed',JSON.stringify(await holder(d)));

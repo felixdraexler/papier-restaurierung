@@ -7,7 +7,7 @@ async function step(p,label,fn){await p.evaluate(()=>window.__m=[]);await fn();a
   const m=await p.evaluate(()=>[...new Set(window.__m)].filter(s=>!/comp-kh08gc5c|TPA|@data-motion|@style=.*opacity/.test(s)));
   console.log(`--- ${label} scrollY=${await p.evaluate(()=>scrollY)}`);console.log(m.slice(0,40).join('\n'));}
 (async()=>{
-  const b=await chromium.launch();
+  const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   const ctx=await b.newContext({viewport:{width:1280,height:900}});const p=await ctx.newPage();
   await p.goto('https://www.papier-restaurierung.at/',{waitUntil:'load'});await p.waitForTimeout(4000);await p.evaluate(watch);
   for(const t of ['TÄTIGKEITSBEREICHE','ATELIER','REFERENZEN','KONTAKT','START'])

@@ -1,6 +1,6 @@
 // Lists the font faces the live site actually loads (pages and chat frame).
 const {chromium,devices}=require('playwright');
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   for(const [prof,o] of [['desktop',{viewport:{width:1280,height:900}}],['mobile',devices['iPhone 13']]]){
     const p=await (await b.newContext(o)).newPage();const fontUrls=new Set();
     p.on('response',r=>{if(/\.(woff2?|ttf|otf|eot)(\?|$)/.test(r.url())||/font/.test(r.headers()['content-type']||''))fontUrls.add(r.status()+' '+r.url().replace(/^https:\/\/static\.(parastorage|wixstatic)\.com/,''))});

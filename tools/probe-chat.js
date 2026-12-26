@@ -1,6 +1,6 @@
 // Captures the live Wix chat widget (closed/open, desktop/mobile): screenshots plus the iframe's DOM.
 const {chromium,devices}=require('playwright');const fs=require('fs');const out=process.argv[2];
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   for(const [prof,o] of [['desktop',{viewport:{width:1280,height:900}}],['mobile',devices['iPhone 13']]]){
     const p=await (await b.newContext(o)).newPage();
     await p.goto('https://www.papier-restaurierung.at/',{waitUntil:'load'});await p.waitForTimeout(8000);

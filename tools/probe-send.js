@@ -1,6 +1,6 @@
 // Live chat input with text typed (the paperclip becomes a send button), and the focus after picking an emoji.
 const {chromium}=require('playwright');const fs=require('fs');const out=process.argv[2];
-(async()=>{const b=await chromium.launch();const p=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
+(async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});const p=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
   await p.goto('https://www.papier-restaurierung.at/',{waitUntil:'load'});await p.waitForTimeout(8000);
   await p.mouse.click(1140,867);await p.waitForTimeout(3000);
   const f=p.frames().find(x=>/chat-widget-server/.test(x.url()));

@@ -1,7 +1,7 @@
 // Records the entrance animations Wix runs while scrolling the live page.
 const {chromium,devices}=require('playwright');
 (async()=>{
-  const b=await chromium.launch();
+  const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   for(const [prof,opts] of [['desktop',{viewport:{width:1280,height:900}}],['mobile',devices['iPhone 13']]]){
     const ctx=await b.newContext(opts);const p=await ctx.newPage();
     await p.addInitScript(()=>{window.__anims={};const orig=Element.prototype.animate;
