@@ -76,8 +76,7 @@
     addEventListener('resize', fitZoom);
   }
 
-  // A tap (not a scroll) on a phone, handled before the browser reacts to it: moves focus without the keyboard
-  // closing and reopening in between.
+  // A tap (not a scroll) on a phone, handled before the browser reacts to it, so that the keyboard stays open.
   function onTap(el, handler) {
     let start = null;
     el.addEventListener('touchstart', (e) => { start = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
@@ -87,15 +86,16 @@
       start = null;
     });
   }
+  // Phone: the browser focuses fields itself (doing it by script is unreliable on iOS, e.g. after the file chooser
+  // was open). The chat only makes room at that moment, before the keyboard slides in.
   if (variant === 'mobile') {
-    onTap(document, (e) => {
-      const field = e.target.closest('textarea, input:not([type=file])');
-      if (!field || field === document.activeElement) return; // in use already: the tap places the cursor
-      e.preventDefault();
-      parent.chatKeyboard?.(); // makes room for the keyboard first
-      field.focus({ preventScroll: true });
+    const isField = (el) => el?.matches?.('textarea, input:not([type=file])');
+    document.addEventListener('focusin', (e) => {
+      if (!isField(e.target)) return;
+      parent.chatKeyboard?.(true);
       showCurrent();
     });
+    document.addEventListener('focusout', (e) => { if (!isField(e.relatedTarget)) parent.chatKeyboard?.(false); });
   }
 
   // ---------- delivery ----------
@@ -265,6 +265,8 @@
   // The paperclip opens the file chooser (same file types as Wix); each file appears in the conversation and
   // is attached to the e-mail.
   const fileInput = $('[data-hook="file-upload-input"]');
+  // Leave the text field cleanly before the chooser opens; iOS otherwise keeps it half focused, without a keyboard.
+  fileInput?.addEventListener('click', () => { if (variant === 'mobile') document.activeElement?.blur(); });
   fileInput?.addEventListener('change', () => {
     for (const f of fileInput.files) {
       if (!FILE_TYPES.test(f.name) && !/^image\/(?!svg)/.test(f.type)) {

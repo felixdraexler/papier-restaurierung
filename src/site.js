@@ -277,7 +277,7 @@
   }
   // iOS lays the keyboard over the page, then pans the page to the field in use, which would push the chat's header
   // off screen. So the chat always covers exactly the visible area, and it makes room *before* the keyboard comes
-  // (chatKeyboard, called by chat.js on tapping a field): the field is then never covered and nothing is panned.
+  // (chatKeyboard, called by chat.js when a field gets the focus): the field is then never covered and nothing is panned.
   const vv = window.visualViewport;
   const KEYBOARD = 'chat-keyboard'; // remembered share of the height that stays visible above the keyboard
   let full = 0; // visible height without keyboard
@@ -304,10 +304,11 @@
     chatHolder.style.bottom = 'auto';
     chatHolder.style.height = height + 'px';
   }
-  window.chatKeyboard = () => {
-    if (!vv || vv.height < full * 0.85) return; // already there
+  window.chatKeyboard = (coming) => {
     clearTimeout(expecting);
-    expecting = setTimeout(() => { expecting = 0; fitChat(); }, 1000); // none came (hardware keyboard)
+    expecting = 0;
+    if (!vv || vv.height < full * 0.85) return; // already there (or still closing: the resize event follows)
+    if (coming) expecting = setTimeout(() => { expecting = 0; fitChat(); }, 1200); // in case none comes
     fitChat();
   };
   vv?.addEventListener('resize', fitChat);
