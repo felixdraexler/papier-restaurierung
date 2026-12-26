@@ -243,14 +243,43 @@
     if (!chatFrame || e.source !== chatFrame.contentWindow) return;
     const msg = e.data || {};
     if (msg.type === 'chat-size') chatHolder.setAttribute('style', `width: ${msg.width}px; height: ${msg.height}px; content: attr(x);`);
-    if (msg.type === 'chat-close' && mobile) {
-      chatHolder.setAttribute('style', 'display: none;');
-      quickBar?.classList.replace('_7AdYpa', 'JSIBA4');
-    }
+    if (msg.type === 'chat-close' && mobile) setMobileChat(false);
   });
-  $('#dynamicAction-QUICK_ACTION_BAR-0')?.addEventListener('click', () => {
-    chatHolder.setAttribute('style', MOBILE_CHAT_OPEN);
-    quickBar?.classList.replace('JSIBA4', '_7AdYpa');
-    chatFrame.contentWindow.postMessage({ type: 'chat-open' }, '*');
-  });
+  // Phone: like Wix, the open chat is a full-screen mode: the page behind it is collapsed (so it can neither show
+  // nor scroll) and the chat layer goes above everything. Unlike Wix, closing returns to the previous position.
+  const siteRoot = $('#site-root');
+  const chatLayer = $('#comp-kh08gc5c-pinned-layer');
+  let chatOpen = false;
+  let scrollBefore = 0;
+  function setMobileChat(open) {
+    if (open === chatOpen) return;
+    chatOpen = open;
+    if (open) scrollBefore = scrollY;
+    scrollAnim++;
+    document.body.classList.toggle('fullScreenMode', open);
+    siteRoot.style.cssText = open ? 'overflow-y: hidden; height: 0px;' : '';
+    if (open) chatLayer.style.setProperty('z-index', 'var(--above-all-z-index)', 'important');
+    else chatLayer.style.removeProperty('z-index');
+    btt?.classList.remove('z7UpAt');
+    quickBar?.classList.replace(open ? 'JSIBA4' : '_7AdYpa', open ? '_7AdYpa' : 'JSIBA4');
+    if (quickBar) quickBar.style.visibility = open ? 'hidden' : 'visible';
+    chatHolder.setAttribute('style', open ? MOBILE_CHAT_OPEN : 'display: none;');
+    if (open) {
+      fitChat();
+      chatFrame.contentWindow.postMessage({ type: 'chat-open' }, '*');
+    } else scrollTo(0, scrollBefore);
+  }
+  // iOS lays the keyboard over the page and pans it, which would push the chat's header off screen. Keep the chat
+  // exactly on the visible area instead (ignored while the visitor has pinch-zoomed).
+  const vv = window.visualViewport;
+  function fitChat() {
+    if (!chatOpen || !vv || Math.abs(vv.width - innerWidth) > 1) return;
+    const covered = vv.offsetTop > 1 || innerHeight - vv.height > 1;
+    chatHolder.style.top = covered ? vv.offsetTop + 'px' : 'calc(-1 * var(--wix-ads-height))';
+    chatHolder.style.bottom = covered ? 'auto' : '0px';
+    chatHolder.style.height = covered ? vv.height + 'px' : 'auto';
+  }
+  vv?.addEventListener('resize', fitChat);
+  vv?.addEventListener('scroll', fitChat);
+  $('#dynamicAction-QUICK_ACTION_BAR-0')?.addEventListener('click', () => setMobileChat(true));
 })();

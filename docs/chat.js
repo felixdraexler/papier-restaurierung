@@ -61,6 +61,14 @@
       .observe($('[data-hook="minimized-chat"]'));
   }
 
+  // Wix's CSS halves the phone chat in landscape. With the keyboard open the frame itself is wider than tall, so
+  // decide by the phone's page instead of the frame.
+  if (variant === 'mobile') {
+    const fitZoom = () => { widget.style.zoom = parent.innerWidth > parent.innerHeight ? 0.5 : 1; };
+    fitZoom();
+    addEventListener('resize', fitZoom);
+  }
+
   // ---------- delivery ----------
   // FormSubmit only forwards attachments from a classic multipart form post (not from fetch), so the e-mail is
   // posted as a real form into a hidden frame. FormSubmit then redirects that frame to ../chat-sent.html on this
@@ -119,6 +127,13 @@
     return b;
   }
 
+  // The keyboard makes the frame smaller: keep the field in use, or else the latest message, in view.
+  addEventListener('resize', () => {
+    const el = document.activeElement;
+    if (el && list.contains(el)) el.scrollIntoView({ block: 'nearest' });
+    else list.scrollTop = list.scrollHeight;
+  });
+
   function askContact() {
     contactAsked = true;
     const form = document.createElement('form');
@@ -129,12 +144,13 @@
       '<input name="_honey" type="text" tabindex="-1" autocomplete="off" style="display:none">' +
       '<button type="submit">Senden</button>';
     for (const el of form.querySelectorAll('input:not([name=_honey])')) {
-      el.style.cssText = `display:block;width:100%;box-sizing:border-box;margin:0 0 8px;padding:8px 10px;border:1px solid #e8e6e6;border-radius:6px;font:inherit;font-size:15px;`;
+      el.style.cssText = `display:block;width:100%;box-sizing:border-box;margin:0 0 8px;padding:8px 10px;border:1px solid #e8e6e6;border-radius:6px;font:inherit;font-size:16px;`; // below 16px iOS zooms in on focus
     }
     const btn = form.querySelector('button');
     btn.style.cssText = `width:100%;padding:9px;border:0;border-radius:6px;background:${ACCENT};color:#fff;font:inherit;font-size:15px;cursor:pointer;`;
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      document.activeElement?.blur(); // puts the phone keyboard away
       btn.disabled = true;
       btn.textContent = 'Wird gesendet …';
       const data = Object.fromEntries(new FormData(form));
