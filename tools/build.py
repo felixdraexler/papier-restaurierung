@@ -13,7 +13,7 @@ import hashlib, os, re, shutil, sys, urllib.parse
 from pathlib import Path
 import requests
 from bs4 import BeautifulSoup, Comment
-from content import drop_agb_link, edit_privacy
+from content import drop_agb_link, edit_privacy, trim_empty_space
 
 REF, STATES = Path(sys.argv[1]), Path(sys.argv[2])
 ROOT = Path(__file__).resolve().parent.parent
@@ -225,6 +225,8 @@ def build_page(variant, page):
     drop_agb_link(soup)
     if page == 'datenschutz':
         edit_privacy(soup)
+        if variant != 'mobile':
+            trim_empty_space(soup)
 
     # Request the main photo right away instead of after the (large) HTML has been parsed.
     hero = max(soup.find_all('img', fetchpriority='high'), key=lambda i: int(i['width']), default=None)

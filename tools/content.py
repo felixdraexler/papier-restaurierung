@@ -15,6 +15,15 @@ def norm(el):
     return re.sub(r'\s+', ' ', el.get_text()).strip()
 
 
+def trim_empty_space(soup):
+    """Wix's desktop/tablet privacy page has a fixed minimum height, about 16,000px more than its text needs."""
+    fixed = 'min-height:23241px'
+    styles = [s for s in soup.find_all('style') if fixed in (s.string or '')]
+    if len(styles) != 1 or styles[0].string.count(fixed) != 1:
+        raise ValueError('fixed page height not found')
+    styles[0].string = styles[0].string.replace(fixed, 'padding-bottom:60px;box-sizing:border-box')
+
+
 def edit_privacy(soup):
     ps = soup.select('#PAGES_CONTAINER p')
 
