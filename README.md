@@ -31,6 +31,11 @@ node tools/capture.js /tmp/copy http://127.0.0.1:18741/ http://127.0.0.1:18741/m
 
 Playwright, pngjs and pixelmatch must be resolvable (`NODE_PATH`).
 
+## Content changed from Wix
+
+`tools/content.py`: the privacy policy names the new providers (GitHub, Cloudflare, Resend, Google), and the AGB page
+(Wix sample text) is gone.
+
 ## Fonts
 
 Visible text uses Lato and Raleway (SIL OFL). Wix also loads commercial fonts licensed only for Wix-hosted sites;

@@ -13,6 +13,7 @@ import hashlib, os, re, shutil, sys, urllib.parse
 from pathlib import Path
 import requests
 from bs4 import BeautifulSoup, Comment
+from content import drop_agb_link, edit_privacy
 
 REF, STATES = Path(sys.argv[1]), Path(sys.argv[2])
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,7 +21,7 @@ DOCS = ROOT / 'docs'
 ASSETS = DOCS / 'assets'
 CACHE = Path.home() / 'data/papier-restaurierung/cache'
 SITE = 'https://www.papier-restaurierung.at'
-PAGES = ['index', 'impressum', 'agb', 'datenschutz']
+PAGES = ['index', 'impressum', 'datenschutz']  # Wix's AGB page was untouched sample text
 VARIANTS = {'desktop': '', 'tablet': 't/', 'mobile': 'm/'}
 ASSET_HOSTS = ('static.wixstatic.com', 'static.parastorage.com')
 URL_RE = re.compile(r'''(?:https?:)?//(?:%s)/[^\s"'()<>]+''' % '|'.join(re.escape(h) for h in ASSET_HOSTS))
@@ -221,6 +222,9 @@ def build_page(variant, page):
     for el in soup.find_all(attrs={'data-motion-enter': True}):
         del el['data-motion-enter']  # site.js replays the entrance animations
     clean(soup, up + 'assets/')
+    drop_agb_link(soup)
+    if page == 'datenschutz':
+        edit_privacy(soup)
 
     # Request the main photo right away instead of after the (large) HTML has been parsed.
     hero = max(soup.find_all('img', fetchpriority='high'), key=lambda i: int(i['width']), default=None)

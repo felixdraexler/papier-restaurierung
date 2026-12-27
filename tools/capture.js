@@ -10,7 +10,7 @@ async function keep(res){const u=res.url();if(!/^https:\/\/(static\.wixstatic\.c
 // Optional: node capture.js <outdir> <desktopBase> <mobileBase> <ext> to capture the local copy.
 const out=process.argv[2], live='https://www.papier-restaurierung.at/';
 const bases={desktop:process.argv[3]||live,desktop2x:process.argv[3]||live,tablet:process.argv[3]||live,mobile:process.argv[4]||live}, ext=process.argv[5]||'';
-const pages={index:'',impressum:'impressum',agb:'agb',datenschutz:'datenschutz'};
+const pages={index:'',impressum:'impressum',datenschutz:'datenschutz'};
 // desktop2x and tablet differ from desktop only in image resolution / viewport; build.py checks that.
 const profiles={desktop:{viewport:{width:1280,height:900}},desktop2x:{viewport:{width:1280,height:900},deviceScaleFactor:2},
   tablet:devices['Galaxy Tab S4'],mobile:devices['iPhone 13']};

@@ -2,7 +2,7 @@
 const {chromium,devices}=require('playwright');
 (async()=>{const b=await chromium.launch({args:process.env.CHROME_ARGS?[process.env.CHROME_ARGS]:[],executablePath:process.env.PW_CHROME||undefined});
   for(const [prof,o] of [['desktop',{viewport:{width:1280,height:900}}],['mobile',devices['iPhone 13']]]){
-    for(const path of ['','impressum','agb','datenschutz']){
+    for(const path of ['','impressum','datenschutz']){
     const p=await (await b.newContext(o)).newPage();
     await p.goto('https://www.papier-restaurierung.at/'+path,{waitUntil:'load'});await p.waitForTimeout(2000);
     const h=await p.evaluate(()=>document.body.scrollHeight);for(let y=0;y<h;y+=300){await p.evaluate(y=>scrollTo(0,y),y);await p.waitForTimeout(80);}await p.waitForTimeout(1500);
